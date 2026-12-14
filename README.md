@@ -31,7 +31,8 @@ set +a
 | `UNIAR_CKPT` | UniAR (optional, defaults to the Hub id) |
 
 Liquid and Emu3.5 work the same way (`--model liquid`, `--model emu35`), each in its own environment
-(`.[liquid]`, `.[emu35]`); `.env.example` lists what they need.
+(`.[liquid]`, `.[emu35]`); so do Show-o2 and BAGEL (`--model showo2`, `--model bagel`; `.[showo2]`, `.[bagel]`).
+`.env.example` lists what they need.
 
 ## Quick start
 
@@ -130,6 +131,8 @@ The released data has the same layout — one Hugging Face dataset per model, pl
 | [`saintsauce/unified-vlm-steering-uniar`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-uniar) | UniAR: vectors, generations, images, judge verdicts and scores, prompts |
 | [`saintsauce/unified-vlm-steering-emu35`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-emu35) | Emu3.5, same layout |
 | [`saintsauce/unified-vlm-steering-liquid`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-liquid) | Liquid, same layout |
+| [`saintsauce/unified-vlm-steering-showo2`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-showo2) | Show-o2: vectors, generations, images, prompts (not judged yet) |
+| [`saintsauce/unified-vlm-steering-bagel`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-bagel) | BAGEL, same as Show-o2; its image vectors are read through BAGEL's ViT (`imgvit.pt`) |
 | [`saintsauce/unified-vlm-steering-minimal-pairs`](https://huggingface.co/datasets/saintsauce/unified-vlm-steering-minimal-pairs) | the minimal pairs every steering vector is extracted from |
 
 `cmsteer` fetches these on demand (`cmsteer results`, or `sweep --vectors release`). Set `CMSTEER_HF_NAMESPACE`
@@ -137,4 +140,4 @@ to read from a mirror and `CMSTEER_DATA` to move the cache (default `~/.cache/cm
 
 ## License
 
-MIT. The vendored UniAR code under `src/cmsteer/models/_vendor/uniar/` is Apache-2.0.
+MIT. The vendored UniAR and BAGEL code under `src/cmsteer/models/_vendor/` is Apache-2.0.
