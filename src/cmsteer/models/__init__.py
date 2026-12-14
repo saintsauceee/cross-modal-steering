@@ -11,6 +11,8 @@ MODELS = {
     "uniar": "cmsteer.models.uniar:UniAR",
     "emu35": "cmsteer.models.emu35:Emu35",
     "liquid": "cmsteer.models.liquid:Liquid",
+    "bagel": "cmsteer.models.bagel:Bagel",
+    "showo2": "cmsteer.models.showo2:Showo2",
 }
 
 

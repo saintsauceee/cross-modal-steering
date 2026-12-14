@@ -20,7 +20,8 @@ import os
 from pathlib import Path
 
 NAMESPACE = os.environ.get("CMSTEER_HF_NAMESPACE", "saintsauce")
-MODELS = ("uniar", "emu35", "liquid")
+MODELS = ("uniar", "emu35", "liquid")                    # the paper's models (judged; results default)
+RELEASED = MODELS + ("showo2", "bagel")                  # every model with a released sweep
 
 PARTS = {
     "vectors": ["vectors/**"],
@@ -35,8 +36,8 @@ PARTS = {
 def repo_id(model: str) -> str:
     if model == "minimal-pairs":
         return f"{NAMESPACE}/unified-vlm-steering-minimal-pairs"
-    if model not in MODELS:
-        raise ValueError(f"no released artifacts for {model!r}; released: {MODELS}")
+    if model not in RELEASED:
+        raise ValueError(f"no released artifacts for {model!r}; released: {RELEASED}")
     return f"{NAMESPACE}/unified-vlm-steering-{model}"
 
 

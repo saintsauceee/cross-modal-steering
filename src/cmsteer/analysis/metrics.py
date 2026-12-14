@@ -22,8 +22,11 @@ from cmsteer.config import CONFIG_ALIASES
 
 QUADRANTS = ("txt2txt", "img2txt", "img2img", "txt2img")
 # transfer setting -> the intra-modality setting with the same target modality
-TRANSFER = {"txt2img": "img2img", "img2txt": "txt2txt"}
-DIRECTION_LABEL = {"txt2img": "txt→img", "img2txt": "img→txt", "img2img": "img→img", "txt2txt": "txt→txt"}
+TRANSFER = {"txt2img": "img2img", "img2txt": "txt2txt",
+            # BAGEL only: the image vector read through the ViT (understanding expert), against the same references
+            "imgvit2img": "img2img", "imgvit2txt": "txt2txt"}
+DIRECTION_LABEL = {"txt2img": "txt→img", "img2txt": "img→txt", "img2img": "img→img", "txt2txt": "txt→txt",
+                   "imgvit2img": "img(ViT)→img", "imgvit2txt": "img(ViT)→txt"}
 RANGES = ("early", "mid", "late")
 MIN_INTRA_AUC = 0.2
 

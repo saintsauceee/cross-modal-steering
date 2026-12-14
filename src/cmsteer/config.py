@@ -24,6 +24,8 @@ class RunConfig:
     seed: int = 42
     quadrants: list[str] = field(default_factory=lambda: list(QUADRANTS))
     vectors: str = "release"               # "release" (download the paper's vectors) or a directory
+    image_route: str | None = None         # models that read images more than one way (BAGEL: "vit" or "vae"): the
+                                           # route the "img" vector comes from, saved as img<route>.pt
     n_prompts: int | None = None           # use only the first n evaluation prompts per concept
     text_batch: int = 64                   # rows per text generate() call (memory; padding can shift bf16 rounding)
     image_batch: int = 20                  # rows per image call; seeded images depend on it (keep the paper's value)
@@ -39,6 +41,10 @@ class RunConfig:
             return grid
         n = round(a["max"] / a["step"])
         return [round(k * a["step"], 6) for k in range(-n, n + 1)]
+
+    def vector_file(self, source: str) -> str:
+        """File stem of a setting's vector source: "txt", or "img" / "img<route>" (e.g. "imgvit" for BAGEL)."""
+        return f"img{self.image_route}" if source == "img" and self.image_route else source
 
     def layers(self, config_name: str, n_layers: int) -> list[int]:
         v = self.layer_configs[config_name]

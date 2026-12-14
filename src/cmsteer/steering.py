@@ -27,6 +27,11 @@ import torch
 from cmsteer.vectors import unit
 
 
+# Where text generation is steered: "paper" (the subject phrase on the prompt pass and every generated token, the
+# paper's recipe), "gen" (generated tokens only), "span" (the subject phrase only), "prompt" (every prompt token only).
+TEXT_SITES = ("paper", "gen", "span", "prompt")
+
+
 @dataclass
 class Steer:
     """Steering for one batch row: add alpha * unit(vector[l]) at every layer l in `layers`."""
@@ -80,12 +85,13 @@ def _layer_adds(layers, rows: list[Steer | None], eps: float, scale_in_fp32: boo
 
 @contextmanager
 def steering(layers, rows: list[Steer | None], prompt_mask: torch.Tensor | None = None, *, eps: float = 1e-8,
-             scale_in_fp32: bool = False):
+             scale_in_fp32: bool = False, steer_decode: bool = True):
     """Register forward hooks on `layers` (the model's transformer blocks) for the duration of the block.
 
     prompt_mask: [B, S] (0/1) over the padded prompt, or None. A forward whose sequence length equals S is the prompt
     pass; a forward over a single position is a decoding step. Anything else (none of our models produces it) is
-    an error rather than silently unsteered. `eps` and `scale_in_fp32` only change bf16 rounding (see _layer_adds)."""
+    an error rather than silently unsteered. steer_decode=False leaves the decoding steps unsteered (prompt-only
+    steering). `eps` and `scale_in_fp32` only change bf16 rounding (see _layer_adds)."""
     handle = SteeringHandle()
     if not rows or all(r is None or r.alpha == 0 for r in rows):
         yield handle
@@ -108,6 +114,8 @@ def steering(layers, rows: list[Steer | None], prompt_mask: torch.Tensor | None 
             if h.shape[0] < B:
                 raise RuntimeError(f"hidden state has {h.shape[0]} rows, steering expects at least {B}")
             if h.shape[1] == 1:                                           # one generated position
+                if not steer_decode:
+                    return None
                 h[:B, -1, :] += add
                 handle.steered_forwards += 1
             elif S is not None and h.shape[1] == S:                       # the prompt pass

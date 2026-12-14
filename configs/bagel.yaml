@@ -1,0 +1,39 @@
+# BAGEL (ByteDance-Seed/BAGEL-7B-MoT): Mixture-of-Transformers, 28 layers; text by the understanding expert,
+# images by flow matching on VAE latents through the generation expert. Layer indices are 0-based.
+# BAGEL reads images two ways; the image vector comes from the ViT route (understanding expert, the way BAGEL reads
+# an image), comparable to the other models' image vectors. Vectors are saved as <concept>/{txt,imgvit}.pt.
+model: bagel
+model_args:
+  image_size: 512
+  guidance: 4.0              # text guidance (BAGEL's text-to-image default)
+  image_guidance: 1.0
+  guidance_interval: [0.4, 1.0]
+  timestep_shift: 3.0
+  steps: 25                  # the strengths below were calibrated at 25 steps
+  sdpa_attention: true       # flex_attention's torch.compile can hang on some nodes
+image_route: vit
+
+concepts: [emotion, age, cleanness, chaos, size, near_far, spatial_lr, color]
+
+layer_configs:
+  L7: [7]
+  L14: [14]
+  L21: [21]
+  early: [5, 6, 7, 8]
+  mid: [12, 13, 14, 15]
+  late: [19, 20, 21, 22]
+  all: all
+
+# Calibrated on the first evaluation prompt of every concept at the middle layer range (paper Appendix A.4): the
+# largest one or two strengths per sign break the outputs. Images are steered on the generated latent tokens only.
+alphas:
+  txt2txt: {max: 400, step: 80}
+  img2txt: {max: 400, step: 80}
+  img2img: {max: 60, step: 12}
+  txt2img: {max: 60, step: 12}
+
+text: {max_new_tokens: 96}
+seed: 42
+text_batch: 64             # packed batches; a batch decodes to max_new_tokens and each row is cut at its end
+image_batch: 20            # packed batches; every image starts from the seed's own noise, so batching does not
+                           # change which noise an image gets

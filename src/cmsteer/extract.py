@@ -15,6 +15,8 @@ from PIL import Image
 from cmsteer.concepts import get as get_concept
 from cmsteer.vectors import diff_of_means, save_vector, split_half_cosine, unit
 
+MIN_PAIRS = 20
+
 
 def text_vector(model, concept: str, batch: int = 50):
     pairs = get_concept(concept).text_pairs()
@@ -23,13 +25,16 @@ def text_vector(model, concept: str, batch: int = 50):
     return diff_of_means(neg, pos), neg, pos
 
 
-def image_vector(model, concept: str, pairs_dir: str | Path, batch: int = 25):
+def image_vector(model, concept: str, pairs_dir: str | Path, batch: int = 25, route: str | None = None):
+    """route: for models with more than one way to read an image (BAGEL: "vae" or "vit"); None = the model's own."""
     dirs = sorted(d for d in (Path(pairs_dir) / concept).iterdir() if d.is_dir())
-    if not dirs:
-        raise FileNotFoundError(f"no image pairs under {Path(pairs_dir) / concept}")
+    if len(dirs) < MIN_PAIRS:                     # e.g. a partial download; a vector from a few pairs is mostly noise
+        raise ValueError(f"only {len(dirs)} image pairs under {Path(pairs_dir) / concept}; need at least {MIN_PAIRS} "
+                         "(download them with cmsteer.hub.fetch_minimal_pairs('img'))")
     load = lambda p: Image.open(p).convert("RGB")
-    neg = _encode(model.encode_images, [d / "neg.png" for d in dirs], batch, load)
-    pos = _encode(model.encode_images, [d / "pos.png" for d in dirs], batch, load)
+    enc = model.encode_images if route is None else (lambda ims: model.encode_images(ims, route=route))
+    neg = _encode(enc, [d / "neg.png" for d in dirs], batch, load)
+    pos = _encode(enc, [d / "pos.png" for d in dirs], batch, load)
     return diff_of_means(neg, pos), neg, pos
 
 
@@ -52,13 +57,14 @@ def extract(model, concepts, out: str | Path, modalities=("txt", "img"), pairs_d
                 continue
             if mod == "txt":
                 v, neg, pos = text_vector(model, c)
-            else:
+            else:                                    # "img", or "img<route>" such as "imgvit" for BAGEL's ViT route
                 if pairs_dir is None:
                     raise ValueError("image vectors need pairs_dir (see cmsteer.hub.fetch_minimal_pairs)")
-                v, neg, pos = image_vector(model, c, pairs_dir)
+                v, neg, pos = image_vector(model, c, pairs_dir, route=mod[3:] or None)
             stability = split_half_cosine(neg, pos)
             save_vector(dst, v, model=model.name, concept=c, modality=mod, n_pairs=int(neg.shape[0]),
-                        pool="last_token" if mod == "txt" else "image_token_mean", estimator="diff_of_means",
+                        pool="last_token" if mod == "txt" else f"image_token_mean{'_' + mod[3:] if mod[3:] else ''}",
+                        estimator="diff_of_means",
                         split_half_cosine=stability.tolist())
             log(f"[vector] {c}/{mod}: {tuple(v.shape)}, split-half cosine (median over layers) "
                 f"{stability.median():.3f}")

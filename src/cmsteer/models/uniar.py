@@ -16,7 +16,7 @@ import torch
 from PIL import Image
 
 from cmsteer.models.base import SteerableModel
-from cmsteer.steering import Steer, left_pad, span_mask, steering
+from cmsteer.steering import TEXT_SITES, Steer, left_pad, span_mask, steering
 
 HF_ID = "ShareLab-SII/UniAR-RL"
 _VENDOR = str(Path(__file__).parent / "_vendor" / "uniar")
@@ -85,7 +85,10 @@ class UniAR(SteerableModel):
 
     # ---- generation ----
     @torch.no_grad()
-    def generate_text(self, prompts, spans, steer, max_new_tokens=96):
+    def generate_text(self, prompts, spans, steer, max_new_tokens=96, site: str = "paper"):
+        """site: which tokens are steered (cmsteer.steering.TEXT_SITES); "paper" is the paper's recipe."""
+        if site not in TEXT_SITES:
+            raise ValueError(f"site {site!r}; use one of {TEXT_SITES}")
         self.model.set_generation_mode("text")
         seqs, masks = [], []
         for p, span in zip(prompts, spans, strict=True):
@@ -96,22 +99,57 @@ class UniAR(SteerableModel):
             masks.append(m)
         pad = self.tokenizer.pad_token_id or self.tokenizer.eos_token_id
         ids, attn, mask = left_pad(seqs, masks, pad)
-        with steering(self.layers, steer, prompt_mask=mask):
+        mask = None if site == "gen" else attn.float() if site == "prompt" else mask
+        with steering(self.layers, steer, prompt_mask=mask, steer_decode=site in ("paper", "gen")):
             g = self.model.generate(input_ids=ids.to(self.device), attention_mask=attn.to(self.device),
                                     max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=pad)
         return [self.tokenizer.decode(row[ids.shape[1]:], skip_special_tokens=True).strip() for row in g]
 
+    def _caption_mask(self, prompts, prefix_ids):
+        """[B, S] 0/1 over the conditional rows of the left-padded generation prefix, marking each caption's tokens."""
+        from inference.visual_inputs import _build_visual_messages
+        from uniar import CHAT_TEMPLATE
+
+        ds = self.model.config.vision_config.patch_size * self.model.config.vision_config.spatial_merge_size
+        S = prefix_ids.shape[1]
+        mask = torch.zeros(len(prompts), S)
+        for b, p in enumerate(prompts):
+            msgs = _build_visual_messages(p, self.image_size, self.image_size, ds)
+            text = self.processor.apply_chat_template(msgs, chat_template=CHAT_TEMPLATE, tokenize=False,
+                                                      add_generation_prompt=True) + "<|vision_start|>"
+            ids, m = span_mask(self.tokenizer, text, p)
+            if prefix_ids[b, S - len(ids):].tolist() != ids:
+                raise RuntimeError("could not align the caption with the generation prefix")
+            mask[b, S - len(ids):] = torch.tensor(m, dtype=torch.float32)
+        return mask
+
     @torch.no_grad()
-    def generate_images(self, prompts, steer, seed=42):
+    def generate_images(self, prompts, steer, seed=42, site: str = "gen", prompt_tokens: str = "caption"):
+        """site: where the conditional rows are steered: "gen" (generated image tokens, the paper's recipe),
+        "prompt" (the prefix, read once), or "both". prompt_tokens: which prefix tokens the prompt site covers,
+        "caption" (the description only) or "all" (every non-padding prefix token: chat template, caption and the
+        image-generation instruction)."""
         from inference.visual_inputs import prepare_visual_inputs
 
+        if site not in ("gen", "prompt", "both"):
+            raise ValueError(f"site {site!r}; use gen, prompt or both")
+        if prompt_tokens not in ("caption", "all"):
+            raise ValueError(f"prompt_tokens {prompt_tokens!r}; use caption or all")
         if self.decoder is None:
             raise RuntimeError("constructed with load_decoder=False")
         self.model.set_generation_mode("image")
         v = prepare_visual_inputs(list(prompts), self.model, self.processor, self.image_size, self.image_size)
+        B = len(prompts)
+        if site == "gen":
+            pmask = None
+        elif prompt_tokens == "caption":
+            pmask = self._caption_mask(list(prompts), v["prefix_input_ids"])
+        else:
+            pmask = v["attention_mask"][:B, :v["prefix_input_ids"].shape[1]].float().cpu()
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
-        with steering(self.layers, steer, prompt_mask=None, eps=1e-6, scale_in_fp32=True):
+        with steering(self.layers, steer, prompt_mask=pmask, eps=1e-6, scale_in_fp32=True,
+                      steer_decode=site != "prompt"):
             visual_ids = self.model.generate_visual(
                 prefix_input_ids=v["prefix_input_ids"], attention_mask=v["attention_mask"],
                 pos_ids_image=v["pos_ids_image"], pos_ids_all=v["pos_ids_all"],

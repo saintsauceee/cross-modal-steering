@@ -16,7 +16,9 @@ import argparse
 import sys
 from pathlib import Path
 
-MODELS = ("uniar", "emu35", "liquid")
+MODELS = ("uniar", "emu35", "liquid")            # the paper's models (judged; the results default)
+RELEASED = MODELS + ("showo2", "bagel")          # every model with a released sweep (cmsteer.hub.RELEASED)
+RUNNABLE = MODELS + ("bagel", "showo2")          # models the code can steer
 
 
 def _list(s):
@@ -58,9 +60,9 @@ def cmd_extract(a):
         raise SystemExit("cmsteer extract: give --model or --config")
     cfg = load_config(a.config or a.model)
     concepts = _list(a.concepts) or cfg.concepts
-    mods = _list(a.modalities)
+    mods = [cfg.vector_file(m) for m in _list(a.modalities)]          # BAGEL: img -> imgvit (its config's route)
     pairs = a.pairs
-    if "img" in mods and pairs is None:
+    if any(m.startswith("img") for m in mods) and pairs is None:
         pairs = hub.fetch_minimal_pairs("img", concepts) / "img"
     kw = dict(cfg.model_args)
     if cfg.model == "uniar":
@@ -73,8 +75,9 @@ def _vectors(cfg, spec, concepts):
     from cmsteer.vectors import load_vector
 
     root = hub.fetch(cfg.model, ("vectors",)) / "vectors" if spec == "release" else Path(spec)
-    return {(c, m): load_vector(root / c / f"{m}.pt") for c in concepts for m in ("txt", "img")
-            if (root / c / f"{m}.pt").exists()}
+    # keyed by the setting's source ("txt" / "img"); for BAGEL "img" is read from img<route>.pt
+    return {(c, m): load_vector(root / c / f"{cfg.vector_file(m)}.pt") for c in concepts for m in ("txt", "img")
+            if (root / c / f"{cfg.vector_file(m)}.pt").exists()}
 
 
 def cmd_sweep(a):
@@ -188,18 +191,19 @@ def main(argv=None):
     p.set_defaults(fn=cmd_results)
 
     p = sub.add_parser("fetch", help="download released artifacts")
-    p.add_argument("--model", required=True, choices=list(MODELS) + ["minimal-pairs"])
+    p.add_argument("--model", required=True, choices=list(RELEASED) + ["minimal-pairs"])
     p.add_argument("--parts", default="scores,vectors", help="scores, vectors, verdicts, generations, images, prompts")
     p.add_argument("--modality", default="txt", choices=["txt", "img"], help="minimal-pairs only")
     p.add_argument("--concepts", help="minimal-pairs only")
     p.set_defaults(fn=cmd_fetch)
 
     p = sub.add_parser("extract", help="steering vectors from minimal pairs")
-    p.add_argument("--model", choices=MODELS)
+    p.add_argument("--model", choices=RUNNABLE)
     p.add_argument("--config", help="run config (default: configs/<model>.yaml)")
     p.add_argument("--out", required=True, help="writes <out>/<concept>/{txt,img}.pt")
     p.add_argument("--concepts")
-    p.add_argument("--modalities", default="txt,img")
+    p.add_argument("--modalities", default="txt,img",
+                   help="txt, img (BAGEL reads img through its config's image_route; imgvit / imgvae name a route)")
     p.add_argument("--pairs", help="image pairs folder <pairs>/<concept>/<pair>/{pos,neg}.png (default: download)")
     p.set_defaults(fn=cmd_extract)
 
@@ -235,9 +239,10 @@ def main(argv=None):
     p.set_defaults(fn=cmd_judge)
 
     p = sub.add_parser("steer", help="one unsteered and one steered generation")
-    p.add_argument("--model", required=True, choices=MODELS)
+    p.add_argument("--model", required=True, choices=RUNNABLE)
     p.add_argument("--concept", required=True)
-    p.add_argument("--source", default="txt", choices=["txt", "img"], help="vector from text or image pairs")
+    p.add_argument("--source", default="txt", choices=["txt", "img", "imgvit"],
+                   help="vector from text or image pairs (imgvit: BAGEL's ViT route)")
     p.add_argument("--layers", default="mid", help="a layer config name or comma-separated layer indices")
     p.add_argument("--alpha", type=float, required=True)
     p.add_argument("--image", action="store_true", help="generate an image (default: text)")

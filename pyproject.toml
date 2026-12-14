@@ -24,9 +24,11 @@ judge = ["google-genai>=1.0"]
 dreamsim = ["dreamsim>=0.2"]
 # Model backends. The three models need different transformers versions, so install each in its own
 # environment (see README "Environments").
-uniar = ["transformers==4.57.0", "accelerate", "diffusers", "qwen-vl-utils"]
+uniar = ["transformers==4.57.0", "accelerate", "diffusers", "qwen-vl-utils", "einops", "sentencepiece", "protobuf"]
 liquid = ["transformers==4.46.0", "accelerate", "omegaconf", "einops"]
 emu35 = ["transformers==4.48.2", "accelerate", "einops", "omegaconf", "tiktoken", "sentencepiece"]
+bagel = ["transformers==4.49.0", "accelerate", "safetensors", "einops", "flash-attn", "opencv-python-headless", "sentencepiece"]
+showo2 = ["transformers==4.47.0", "diffusers==0.31.0", "accelerate", "einops", "timm==1.0.12", "omegaconf", "torchdiffeq"]
 dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
