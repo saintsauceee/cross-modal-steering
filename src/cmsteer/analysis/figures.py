@@ -174,7 +174,8 @@ def cosine_scatter(points: pd.DataFrame, corr: pd.DataFrame) -> plt.Figure:
     models = list(dict.fromkeys(points["model"]))
     markers = {"early": "^", "mid": "o", "late": "s"}
     directions = [d for d in ("txt2img", "img2txt") if d in set(points["direction"])]
-    fig, axes = plt.subplots(len(directions), len(models), figsize=(7.4, 2.2 * len(directions)), squeeze=False)
+    width = max(7.4, 2.5 * len(models))                       # the paper's 7.4 for three models; wider for more
+    fig, axes = plt.subplots(len(directions), len(models), figsize=(width, 2.2 * len(directions)), squeeze=False)
     for r, d in enumerate(directions):
         for j, m in enumerate(models):
             ax = axes[r][j]

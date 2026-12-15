@@ -137,7 +137,8 @@ def cmd_judge(a):
         if a.batch == "upload":
             return batch.upload(run, limit=a.limit, workers=min(a.workers, 16))
         if a.batch in ("submit", "retry"):
-            return batch.submit(run, media=media, limit=a.limit, max_jobs=a.max_jobs, retry=a.batch == "retry")
+            return batch.submit(run, media=media, limit=a.limit, max_jobs=a.max_jobs, retry=a.batch == "retry",
+                                chunk=a.chunk)
         return getattr(batch, a.batch)(run)
     from cmsteer.judge.concept_rate import judge
 
@@ -248,6 +249,7 @@ def main(argv=None):
     p.add_argument("--batch", choices=["upload", "submit", "status", "collect", "retry"],
                    help="concept rate through Gemini's Batch API (half price): upload, submit, status, collect, retry")
     p.add_argument("--max-jobs", type=int, help="--batch submit: submit at most this many request chunks")
+    p.add_argument("--chunk", type=int, default=5000, help="--batch submit: requests per Batch job")
     p.set_defaults(fn=cmd_judge)
 
     p = sub.add_parser("steer", help="one unsteered and one steered generation")

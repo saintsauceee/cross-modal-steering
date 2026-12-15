@@ -7,7 +7,7 @@ import pandas as pd
 from cmsteer.analysis.geometry import correlate, cosine_table
 from cmsteer.analysis.metrics import RANGES, recovery_by_model
 
-MODEL_NAMES = {"uniar": "UniAR", "emu35": "Emu3.5", "liquid": "Liquid"}
+MODEL_NAMES = {"uniar": "UniAR", "emu35": "Emu3.5", "liquid": "Liquid", "showo2": "Show-o2", "bagel": "BAGEL"}
 
 
 def recovery_by_range(scores: pd.DataFrame) -> pd.DataFrame:

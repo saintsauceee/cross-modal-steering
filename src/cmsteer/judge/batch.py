@@ -171,6 +171,9 @@ def status(run, log=print) -> dict:
     key, tot = os.environ["GEMINI_API_KEY"], Counter()
     jobs = json.loads((_dir(run) / "jobs.json").read_text())
     for j in jobs:
+        if j.get("collected"):                       # done; also avoids asking another key's project about it
+            log(f"{j['group']}: collected")
+            continue
         o = None
         for k in range(4):
             try:
@@ -189,7 +192,7 @@ def status(run, log=print) -> dict:
                                                      "pendingRequestCount"))
         tot.update(ok=ok, failed=bad, pending=pend)
         log(f"{j['group']}: {md.get('state', '?')} ({j['n']} requests, {(time.time() - j['created']) / 3600:.1f} h) "
-            f"ok {ok} failed {bad} pending {pend}" + ("  (collected)" if j.get("collected") else ""))
+            f"ok {ok} failed {bad} pending {pend}")
     log(f"TOTAL ok {tot['ok']:,} failed {tot['failed']:,} pending {tot['pending']:,}")
     return dict(tot)
 
