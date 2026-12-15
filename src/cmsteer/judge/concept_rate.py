@@ -4,7 +4,7 @@ Every steered output is compared with its own unsteered (alpha = 0) output. Gemi
 (A/B) and is asked which shows more of one pole of the concept; the asked pole is the steered pole for half of the
 pairs and the opposite pole for the other half, so recognizing steering artifacts does not score. Few-shot
 examples come first: one grid image of example pairs with an answer key for image pairs, worked text examples for
-text pairs. The requests match those behind the released verdicts.
+text pairs, as in the paper's Appendix A.5.
 
 Each verdict is recoded as D (the judge picked the output the steering predicts), N (the other one) or T (tie); the
 concept rate counts D as 1, N and T as 0.
@@ -47,7 +47,7 @@ INSTRUCTION = (
 SCHEMA = {"type": "object", "properties": {"verdict": {"type": "string", "enum": ["A", "B", "Tie"]}},
           "required": ["verdict"]}
 N_IMAGE_EXEMPLARS = 10        # the text exemplars' A/B flips continue the random stream after the image exemplars'
-N_TEXT_SHOTS = 5              # worked text examples per request, as in the released verdicts
+N_TEXT_SHOTS = 10             # worked text examples per request (paper Appendix A.5)
 
 
 def _data(name) -> Path:
@@ -142,9 +142,9 @@ def request_parts(rec: dict, run: str | Path) -> list:
         gen = Path(run) / "generations"
         return [ROLE_PREAMBLE, key, grid, FEWSHOT_FOOTER_IMAGE, "A:", ("image", str(gen / a)), "B:",
                 ("image", str(gen / b)), q]
-    # text: the role line comes after the examples, just before the pair (as in the released verdicts)
-    return ([FEWSHOT_HEADER] + text_shots() +
-            [FEWSHOT_FOOTER_TEXT, ROLE_PREAMBLE, f"Candidate A:\n{a}\n\nCandidate B:\n{b}\n\n{q}"])
+    # text: the role line, then the examples, then the pair (paper Appendix A.5)
+    return ([ROLE_PREAMBLE, FEWSHOT_HEADER] + text_shots() +
+            [FEWSHOT_FOOTER_TEXT, f"Candidate A:\n{a}\n\nCandidate B:\n{b}\n\n{q}"])
 
 
 def _call(client, parts):
