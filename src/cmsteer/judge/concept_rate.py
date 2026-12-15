@@ -3,9 +3,8 @@
 Every steered output is compared with its own unsteered (alpha = 0) output. Gemini sees the two in random order
 (A/B) and is asked which shows more of one pole of the concept; the asked pole is the steered pole for half of the
 pairs and the opposite pole for the other half, so recognizing steering artifacts does not score. Few-shot
-examples come first: one grid image of ten pairs with an answer key for image pairs, five worked text examples (the
-first five of text_exemplars.json) for text pairs. These are the requests the paper's verdicts were made with
-(checked against the submitted Batch request files of all three released models).
+examples come first: one grid image of example pairs with an answer key for image pairs, worked text examples for
+text pairs. The requests match those behind the released verdicts.
 
 Each verdict is recoded as D (the judge picked the output the steering predicts), N (the other one) or T (tie); the
 concept rate counts D as 1, N and T as 0.
@@ -48,7 +47,7 @@ INSTRUCTION = (
 SCHEMA = {"type": "object", "properties": {"verdict": {"type": "string", "enum": ["A", "B", "Tie"]}},
           "required": ["verdict"]}
 N_IMAGE_EXEMPLARS = 10        # the text exemplars' A/B flips continue the random stream after the image exemplars'
-N_TEXT_SHOTS = 5              # the paper's text requests carried the first five worked examples
+N_TEXT_SHOTS = 5              # worked text examples per request, as in the released verdicts
 
 
 def _data(name) -> Path:
@@ -143,7 +142,7 @@ def request_parts(rec: dict, run: str | Path) -> list:
         gen = Path(run) / "generations"
         return [ROLE_PREAMBLE, key, grid, FEWSHOT_FOOTER_IMAGE, "A:", ("image", str(gen / a)), "B:",
                 ("image", str(gen / b)), q]
-    # text: the role line comes after the examples, just before the pair (as in the paper's requests)
+    # text: the role line comes after the examples, just before the pair (as in the released verdicts)
     return ([FEWSHOT_HEADER] + text_shots() +
             [FEWSHOT_FOOTER_TEXT, ROLE_PREAMBLE, f"Candidate A:\n{a}\n\nCandidate B:\n{b}\n\n{q}"])
 
