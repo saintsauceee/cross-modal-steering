@@ -135,7 +135,7 @@ def cmd_judge(a):
         run = str(Path(a.run).resolve())                   # uploaded files are recorded by path; keep it stable
         media = _list(a.media)
         if a.batch == "upload":
-            return batch.upload(run, limit=a.limit)
+            return batch.upload(run, limit=a.limit, workers=min(a.workers, 16))
         if a.batch in ("submit", "retry"):
             return batch.submit(run, media=media, limit=a.limit, max_jobs=a.max_jobs, retry=a.batch == "retry")
         return getattr(batch, a.batch)(run)
