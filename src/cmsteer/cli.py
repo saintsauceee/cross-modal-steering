@@ -5,7 +5,7 @@
   cmsteer extract  --model M --out DIR              steering vectors from minimal pairs
   cmsteer sweep    --config M --out DIR             steered generations for a run config
   cmsteer merge    --out DIR                        join the shard files of a multi-GPU sweep
-  cmsteer judge    --run DIR                        concept-rate judge (Gemini) over a sweep
+  cmsteer judge    --run DIR [--batch STEP]         concept-rate judge (Gemini) over a sweep
   cmsteer steer    --model M --concept C ...        one steered generation, to try things out
   cmsteer check    --model M                        regenerate released rows and compare (setup check)
 """
@@ -130,6 +130,15 @@ def cmd_judge(a):
         if not a.refs:
             raise SystemExit("cmsteer judge --metric dreamsim needs --refs (a folder <concept>/p<NN>_{pos,neg}.png)")
         return print(pole_scores(a.run, a.refs))
+    if a.batch:
+        from cmsteer.judge import batch
+        run = str(Path(a.run).resolve())                   # uploaded files are recorded by path; keep it stable
+        media = _list(a.media)
+        if a.batch == "upload":
+            return batch.upload(run, limit=a.limit)
+        if a.batch in ("submit", "retry"):
+            return batch.submit(run, media=media, limit=a.limit, max_jobs=a.max_jobs, retry=a.batch == "retry")
+        return getattr(batch, a.batch)(run)
     from cmsteer.judge.concept_rate import judge
 
     replay = None
@@ -236,6 +245,9 @@ def main(argv=None):
     p.add_argument("--limit", type=int)
     p.add_argument("--replay", help="ask the paper's exact questions: a model name (downloads its verdicts) or a "
                                     "folder holding verdicts_{text,image}.jsonl")
+    p.add_argument("--batch", choices=["upload", "submit", "status", "collect", "retry"],
+                   help="concept rate through Gemini's Batch API (half price): upload, submit, status, collect, retry")
+    p.add_argument("--max-jobs", type=int, help="--batch submit: submit at most this many request chunks")
     p.set_defaults(fn=cmd_judge)
 
     p = sub.add_parser("steer", help="one unsteered and one steered generation")

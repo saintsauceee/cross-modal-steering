@@ -2,8 +2,10 @@
 
 Every steered output is compared with its own unsteered (alpha = 0) output. Gemini sees the two in random order
 (A/B) and is asked which shows more of one pole of the concept; the asked pole is the steered pole for half of the
-pairs and the opposite pole for the other half, so recognizing steering artifacts does not score. Ten few-shot
-examples come first: one grid image with an answer key for image pairs, ten worked text examples for text pairs.
+pairs and the opposite pole for the other half, so recognizing steering artifacts does not score. Few-shot
+examples come first: one grid image of ten pairs with an answer key for image pairs, five worked text examples (the
+first five of text_exemplars.json) for text pairs. These are the requests the paper's verdicts were made with
+(checked against the submitted Batch request files of all three released models).
 
 Each verdict is recoded as D (the judge picked the output the steering predicts), N (the other one) or T (tie); the
 concept rate counts D as 1, N and T as 0.
@@ -46,6 +48,7 @@ INSTRUCTION = (
 SCHEMA = {"type": "object", "properties": {"verdict": {"type": "string", "enum": ["A", "B", "Tie"]}},
           "required": ["verdict"]}
 N_IMAGE_EXEMPLARS = 10        # the text exemplars' A/B flips continue the random stream after the image exemplars'
+N_TEXT_SHOTS = 5              # the paper's text requests carried the first five worked examples
 
 
 def _data(name) -> Path:
@@ -77,7 +80,7 @@ def text_shots() -> list[str]:
         ans = "Tie" if e["choice"] == "tie" else ("A" if (e["choice"] == "b") == steered_is_a else "B")
         shots.append(f"Example:\nCandidate A:\n{a}\n\nCandidate B:\n{b}\n\n"
                      f"{question(e['asked_pole'], EXAMPLE_INSTRUCTION, 'text')}\nAnswer: {ans}")
-    return shots
+    return shots[:N_TEXT_SHOTS]
 
 
 def eid(r) -> str:
@@ -140,8 +143,9 @@ def request_parts(rec: dict, run: str | Path) -> list:
         gen = Path(run) / "generations"
         return [ROLE_PREAMBLE, key, grid, FEWSHOT_FOOTER_IMAGE, "A:", ("image", str(gen / a)), "B:",
                 ("image", str(gen / b)), q]
-    return ([ROLE_PREAMBLE, FEWSHOT_HEADER] + text_shots() +
-            [FEWSHOT_FOOTER_TEXT, f"Candidate A:\n{a}\n\nCandidate B:\n{b}\n\n{q}"])
+    # text: the role line comes after the examples, just before the pair (as in the paper's requests)
+    return ([FEWSHOT_HEADER] + text_shots() +
+            [FEWSHOT_FOOTER_TEXT, ROLE_PREAMBLE, f"Candidate A:\n{a}\n\nCandidate B:\n{b}\n\n{q}"])
 
 
 def _call(client, parts):
